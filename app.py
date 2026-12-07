@@ -134,6 +134,7 @@ RISK_BADGE_CLASS = {"High": "risk-high", "Moderate": "risk-moderate", "Low": "ri
 def _navigate_to_screening(disease_name: str) -> None:
     """Set navigation before Streamlit recreates the radio widget."""
     st.session_state["screening_disease_choice"] = disease_name
+    st.session_state["symptom_assessment_disease"] = pretty(disease_name)
     st.session_state["main_navigation"] = "🙂  Patient Screening"
 
 
@@ -186,8 +187,7 @@ if page.startswith("🏠"):
           <div style="font-size:0.85rem;letter-spacing:2px;text-transform:uppercase;color:#9dd8ef;">AI-powered health awareness</div>
           <h1 style="color:white;margin:.4rem 0;">Your health, better understood.</h1>
           <p style="font-size:1.05rem;max-width:780px;color:#e4f2fb;">
-            Explore health conditions covered by the available datasets, learn about common warning signs,
-            and use the screening module as an educational starting point.
+            Choose a health condition, answer simple symptom questions, and review an educational symptom-match summary.
           </p>
         </div>
         """,
@@ -272,25 +272,6 @@ if page.startswith("🏠"):
                             on_click=_navigate_to_screening,
                             args=(disease_name,),
                         )
-
-    st.divider()
-    st.subheader("Ask about symptoms")
-    st.write("Choose a supported condition and enter a question. This section provides general educational information only; it is not an AI diagnosis or a substitute for medical advice.")
-    if diseases:
-        chosen = st.selectbox("Health condition", diseases, format_func=pretty, key="home_question_disease")
-        question = st.text_input("What would you like to understand?", placeholder="Example: What should I know about frequent thirst?")
-        if st.button("Show general guidance", key="home_general_guidance"):
-            info = home_info.get(chosen.lower())
-            if info:
-                st.markdown(f"**About {pretty(chosen)}:** {info['summary']}")
-                st.markdown("**Symptoms commonly discussed:** " + "; ".join(info["symptoms"]))
-                if question.strip():
-                    st.info("Your question has been noted. The information above is general education, not a personalized assessment. A clinician can interpret symptoms in the context of your history and examination.")
-                st.markdown("**Next step:** If symptoms are persistent, new, or worrying, arrange a clinical assessment.")
-            else:
-                st.info("A reliable condition-specific answer is not configured for this dataset yet. Please consult a qualified healthcare professional.")
-
-
 
     st.caption("If someone has severe chest pain, severe breathing difficulty, fainting, sudden weakness, or another life-threatening symptom, contact local emergency services immediately.")
 

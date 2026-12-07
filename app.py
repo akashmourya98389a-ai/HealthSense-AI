@@ -137,6 +137,11 @@ def _navigate_to_screening(disease_name: str) -> None:
     st.session_state["main_navigation"] = "🙂  Patient Screening"
 
 
+def _navigate_to_patient() -> None:
+    """Navigate from Home using a callback before the radio widget is recreated."""
+    st.session_state["main_navigation"] = "🙂  Patient Screening"
+
+
 # ----------------------------------------------------------------------------
 # SIDEBAR NAVIGATION
 # ----------------------------------------------------------------------------
@@ -226,9 +231,12 @@ if page.startswith("🏠"):
     st.write("Choose a condition to explore common symptoms and complete a simple symptom-matching checklist.")
     if diseases:
         st.caption("Available screening areas: " + " · ".join(pretty(d) for d in diseases))
-        if st.button("Start symptom assessment", use_container_width=True, key="home_start_assessment"):
-            st.session_state["main_navigation"] = "🙂  Patient Screening"
-            st.rerun()
+        st.button(
+            "Start symptom assessment",
+            use_container_width=True,
+            key="home_start_assessment",
+            on_click=_navigate_to_patient,
+        )
     else:
         st.info("No trained disease datasets are currently available.")
     st.divider()

@@ -222,151 +222,17 @@ if page.startswith("🏠"):
     }
 
     diseases = get_diseases()
-    st.subheader("Your available datasets")
+    st.subheader("Start with a health condition")
+    st.write("Choose a condition to explore common symptoms and complete a simple symptom-matching checklist.")
     if diseases:
-        dataset_cols = st.columns(min(4, len(diseases)))
-        for index, disease_name in enumerate(diseases):
-            with dataset_cols[index % len(dataset_cols)]:
-                try:
-                    meta = load_meta(disease_name)
-                    st.metric(pretty(disease_name), f"{meta.get('n_samples', 0):,} records")
-                    st.caption(f"{meta.get('n_features', 0)} input features · {meta.get('best_model', 'Model')}")
-                except Exception:
-                    st.write(f"📁 **{pretty(disease_name)}**")
+        st.caption("Available screening areas: " + " · ".join(pretty(d) for d in diseases))
+        if st.button("Start symptom assessment", use_container_width=True, key="home_start_assessment"):
+            st.session_state["main_navigation"] = "🙂  Patient Screening"
+            st.rerun()
     else:
-        st.info("No datasets are trained yet. Upload a CSV below to get started.")
-
+        st.info("No trained disease datasets are currently available.")
     st.divider()
-    st.subheader("Upload a health dataset")
-    st.write(
-        "Upload a de-identified CSV dataset to add another disease model. "
-        "The app will preview the columns, let you identify the disease, save the dataset, "
-        "and automatically train a model."
-    )
-    st.info(
-        "Upload only de-identified educational or research data. Do not upload names, "
-        "phone numbers, addresses, medical record numbers, or other personal identifiers."
-    )
-    uploaded_csv = st.file_uploader(
-        "Choose a CSV dataset",
-        type=["csv"],
-        key="home_dataset_upload",
-        help="CSV only. Keep the file under 50 MB."
-    )
-    if uploaded_csv is not None:
-        if uploaded_csv.size > 50 * 1024 * 1024:
-            st.error("This file is larger than 50 MB. Please upload a smaller CSV.")
-        else:
-            try:
-                preview_df = pd.read_csv(uploaded_csv)
-                preview_df = preview_df.dropna(axis=1, how="all")
-                preview_df = preview_df.loc[:, ~preview_df.columns.astype(str).str.contains("^unnamed", case=False)]
-                if len(preview_df) < 10 or len(preview_df.columns) < 2:
-                    st.error("The dataset needs at least 10 rows and 2 columns (features plus a target).")
-                else:
-                    st.markdown("**Dataset preview**")
-                    p1, p2, p3 = st.columns(3)
-                    p1.metric("Rows", f"{len(preview_df):,}")
-                    p2.metric("Columns", len(preview_df.columns))
-                    p3.metric("Missing cells", f"{int(preview_df.isna().sum().sum()):,}")
-                    st.dataframe(preview_df.head(8), use_container_width=True, hide_index=True)
-                    st.caption("Columns: " + ", ".join(map(str, preview_df.columns)))
-
-                    disease_options = {
-                        "Diabetes": "diabetes",
-                        "Heart Disease": "heart_disease",
-                        "Kidney Disease": "kidney_disease",
-                        "Breast Cancer": "breast_cancer",
-                        "Other / not listed": "other",
-                    }
-                    filename_hint = os.path.splitext(uploaded_csv.name)[0].lower().replace("-", "_").replace(" ", "_")
-                    # Match the uploaded dataset to the closest supported disease using
-                    # both its filename and clinical feature-column names.
-                    disease_signatures = {
-                        "diabetes": ["glucose", "glucose", "insulin", "bmi", "pregnancies", "hba1c", "blood sugar", "diabetes"],
-                        "heart_disease": ["thalach", "trestbps", "resting_bp", "cholesterol", "chest_pain", "cp", "oldpeak", "thal", "heart", "ecg", "cardio"],
-                        "kidney_disease": ["creatinine", "albumin", "specific_gravity", "gravity", "hemoglobin", "hemo", "pcv", "pus_cell", "kidney", "renal", "blood_urea"],
-                        "breast_cancer": ["radius_mean", "texture_mean", "perimeter", "concavity", "concave_points", "compactness", "symmetry", "fractal_dimension", "breast", "diagnosis"],
-                    }
-                    normalized_columns = [re.sub(r"[^a-z0-9]+", "_", str(c).lower()).strip("_") for c in preview_df.columns]
-                    match_scores = {}
-                    for disease_key, keywords in disease_signatures.items():
-                        score = sum(
-                            3 if keyword in filename_hint else
-                            2 if any(keyword.replace(" ", "_") in col for col in normalized_columns) else 0
-                            for keyword in keywords
-                        )
-                        match_scores[disease_key] = score
-                    detected_key = max(match_scores, key=match_scores.get)
-                    if match_scores[detected_key] < 2:
-                        detected_key = "other"
-                    elif list(match_scores.values()).count(match_scores[detected_key]) > 1:
-                        detected_key = "other"
-                    option_labels = list(disease_options.keys())
-                    default_label = next(
-                        (label for label, key in disease_options.items() if key == detected_key),
-                        "Other / not listed"
-                    )
-                    selected_label = st.selectbox(
-                        "Which disease does this dataset represent?",
-                        option_labels,
-                        index=option_labels.index(default_label),
-                        key="uploaded_dataset_disease"
-                    )
-                    selected_key = disease_options[selected_label]
-                    if detected_key != "other":
-                        st.success(f"Closest dataset match: **{pretty(detected_key)}** (based on filename and feature columns). Please confirm the disease selection above.")
-                    else:
-                        st.info("No confident disease match was found from the filename and columns. Please select the correct disease, or choose Other.")
-                    if selected_key != "other":
-                        selected_info = home_info[selected_key]
-                        st.markdown(f"**{selected_label} — common symptoms and signs**")
-                        st.write(", ".join(selected_info["symptoms"]))
-                        st.caption("These are general educational symptoms, not labels inferred for individual rows.")
-                    else:
-                        st.warning(
-                            "This dataset is not mapped to a supported symptom guide. "
-                            "The app will use the filename as its model name; it will not guess a disease or symptoms."
-                        )
-
-                    target_col = next(
-                        (c for c in preview_df.columns if str(c).strip().lower() in
-                         {"target", "outcome", "diagnosis", "result", "label", "class", "disease", "status", "risk"}),
-                        None
-                    )
-                    if target_col is None:
-                        target_col = next(
-                            (c for c in reversed(preview_df.columns.tolist()) if preview_df[c].nunique(dropna=True) <= 2),
-                            preview_df.columns[-1]
-                        )
-                    target_values = preview_df[target_col].dropna().nunique()
-                    st.caption(f"Likely prediction/target column: **{target_col}** · {target_values} distinct class(es)")
-                    if target_values < 2:
-                        st.error("The selected target column has fewer than 2 classes. This dataset cannot train a classifier yet.")
-                    else:
-                        default_stem = re.sub(r"[^a-zA-Z0-9_]+", "_", os.path.splitext(uploaded_csv.name)[0]).strip("_").lower()
-                        if selected_key != "other":
-                            dataset_stem = selected_key
-                        else:
-                            dataset_stem = default_stem or "uploaded_dataset"
-                        destination = os.path.join(DATA_DIR, dataset_stem + ".csv")
-                        if os.path.exists(destination):
-                            st.warning(
-                                f"A dataset named **{dataset_stem}.csv** already exists. "
-                                "Rename the uploaded file or remove/rename the existing dataset before adding this one."
-                            )
-                        elif st.button("Add dataset and train AI model", key="save_uploaded_dataset", use_container_width=True):
-                            os.makedirs(DATA_DIR, exist_ok=True)
-                            preview_df.to_csv(destination, index=False)
-                            st.success(
-                                f"Saved **{dataset_stem}.csv**. HealthSense AI will now detect it and train a model."
-                            )
-                            st.rerun()
-            except Exception as exc:
-                st.error(f"Could not read this CSV: {exc}. Please check that it is a valid comma-separated file.")
-
-
-        st.subheader("Explore supported health conditions")
+    st.subheader("Explore supported health conditions")
     st.caption("These cards are generated from the trained models available in your project's models folder.")
     if not diseases:
         st.info("No trained disease models are available yet. Add a supported CSV dataset and train it in Model Manager.")
@@ -493,86 +359,142 @@ elif page.startswith("📊"):
 # ----------------------------------------------------------------------------
 
 elif page.startswith("🙂"):
-    app_header("Patient Screening", "Answer a few simple questions to get your AI risk assessment")
+    app_header("Symptom Assessment", "Choose a condition, answer symptom questions, and review your positive and negative matches.")
 
     diseases = get_diseases()
+    disease_labels = {pretty(d): d for d in diseases}
     if not diseases:
-        st.warning("No trained models available yet. Add a CSV to the data/ folder and reload the app.")
+        st.warning("No supported disease models are available yet.")
     else:
-        preferred_disease = st.session_state.pop("screening_disease_choice", None)
-        preferred_index = diseases.index(preferred_disease) if preferred_disease in diseases else 0
-        disease = st.selectbox("What would you like to be screened for?", diseases, index=preferred_index, format_func=pretty)
-        meta = load_meta(disease)
-
-        glass_start()
-        st.markdown(
-            f'<div class="section-title">📝 A Few Quick Questions — {pretty(disease)}</div>',
-            unsafe_allow_html=True,
+        selected_label = st.selectbox(
+            "1. Which disease would you like to know about?",
+            list(disease_labels.keys()),
+            key="symptom_assessment_disease",
         )
-        st.caption("These are everyday symptom questions so the screening feels like a clinical conversation, not a form.")
-        patient_name = st.text_input("Your Name (optional)", key=f"{disease}_patient_name")
-        full_inputs, symptom_answers = render_patient_form(meta, disease)
-        run = st.button("🔍  Get My AI Risk Assessment", use_container_width=False)
-        glass_end()
+        disease = disease_labels[selected_label]
 
-        if run:
-            with st.spinner("Analyzing your answers..."):
-                result = predict(disease, full_inputs)
-                age = symptom_answers.get("Age", "")
-                gender = symptom_answers.get("Gender", "")
-                symptom_answers["_age"] = age
-                symptom_answers["_gender"] = gender
-                patient_report = save_patient_report(disease, patient_name, symptom_answers, result)
-                symptom_answers.pop("_age", None)
-                symptom_answers.pop("_gender", None)
+        symptom_guides = {
+            "diabetes": [
+                "Have you been unusually thirsty?",
+                "Do you need to urinate more often than usual?",
+                "Do you often feel unusually tired or weak?",
+                "Have you experienced blurred vision?",
+                "Have you noticed unexplained weight loss?",
+            ],
+            "heart_disease": [
+                "Have you experienced chest pressure, tightness, or discomfort?",
+                "Do you become short of breath during normal activity?",
+                "Do you often feel unusually tired?",
+                "Have you experienced dizziness or faintness?",
+                "Have you felt discomfort in your arm, back, neck, or jaw?",
+            ],
+            "kidney_disease": [
+                "Have you noticed swelling in your feet, ankles, or around your eyes?",
+                "Have you noticed a change in how often you urinate?",
+                "Have you noticed unusually foamy or bloody urine?",
+                "Do you often feel persistently tired?",
+                "Have you experienced a poor appetite or nausea?",
+            ],
+            "breast_cancer": [
+                "Have you noticed a new lump or thickening in a breast or underarm?",
+                "Have you noticed a change in breast size or shape?",
+                "Have you noticed skin dimpling, redness, or pulling inward?",
+                "Have you noticed nipple discharge or a change in the nipple?",
+                "Have you experienced persistent discomfort in one area of a breast?",
+            ],
+        }
+        questions = symptom_guides.get(disease.lower(), [
+            "Have you noticed a new or unusual symptom related to this condition?",
+            "Has this symptom happened more than once?",
+            "Has this symptom continued for several days?",
+        ])
 
-            level = patient_report["risk_level"]
-            st.write("")
-            res_left, res_right = st.columns([1, 1.2])
-
-            with res_left:
-                glass_start()
-                badge_class = RISK_BADGE_CLASS.get(level, "risk-moderate")
-                st.markdown(
-                    f'<span class="risk-badge {badge_class}">{level.upper()} RISK</span>',
-                    unsafe_allow_html=True,
+        st.write("")
+        st.markdown("### 2. Answer these symptom questions")
+        st.caption("Choose Yes or No for each question. You do not need to select or enter technical dataset features.")
+        answers = {}
+        for i, question in enumerate(questions, start=1):
+            with st.container(border=True):
+                st.markdown(f"**{i}. {question}**")
+                answers[question] = st.radio(
+                    "Your answer",
+                    ["Not answered", "Yes", "No"],
+                    horizontal=True,
+                    index=0,
+                    key=f"symptom_answer_{disease}_{i}",
+                    label_visibility="collapsed",
                 )
-                st.write("")
-                st.plotly_chart(risk_gauge(patient_report["risk_percent"]), use_container_width=True)
-                m1, m2 = st.columns(2)
-                m1.metric("Confidence", f"{patient_report['confidence_percent']}%")
-                m2.metric("Risk Level", level)
-                glass_end()
 
-            with res_right:
-                glass_start()
-                st.markdown('<div class="section-title">🩺 Patient Report Summary</div>', unsafe_allow_html=True)
-                st.markdown(f"**Recommended Specialist:** {patient_report['recommended_specialist']}")
-                st.markdown(f"**Appointment Suggestion:** {patient_report['appointment_suggestion']}")
-                st.write("")
-                st.markdown("**What this means:**")
-                st.caption(
-                    "Your answers were reviewed by the AI model to estimate disease risk. "
-                    "This is a screening tool and should be reviewed by a qualified clinician."
-                )
-                st.markdown("**General Guidance:**")
-                for rec in get_recommendations(patient_report["prediction"] == "High Risk"):
-                    st.markdown(f"- {rec}")
-                st.write("")
-                pdf_bytes = generate_patient_report_pdf(disease, patient_report, symptom_answers)
-                st.download_button(
-                    "📄  Download Patient Report (PDF)",
-                    data=pdf_bytes,
-                    file_name=f"patient_report_{patient_report['patient_report_id']}.pdf",
-                    mime="application/pdf",
-                    use_container_width=True,
-                )
-                st.caption(
-                    f"Report ID **{patient_report['patient_report_id']}** — share this with your "
-                    "doctor, or ask them to open it under Doctor Review."
-                )
-                glass_end()
+        patient_name = st.text_input("Name (optional)", key=f"symptom_patient_name_{disease}")
+        all_answered = all(value != "Not answered" for value in answers.values())
+        if st.button("Calculate symptom matches", type="primary", use_container_width=True, disabled=not all_answered):
+            positive = [q for q, answer in answers.items() if answer == "Yes"]
+            negative = [q for q, answer in answers.items() if answer == "No"]
+            total = len(answers)
+            match_percent = (len(positive) / total * 100) if total else 0.0
+            if match_percent >= 60:
+                level = "High"
+            elif match_percent >= 30:
+                level = "Moderate"
+            else:
+                level = "Low"
+            st.session_state["symptom_assessment_result"] = {
+                "disease": disease,
+                "patient_name": patient_name,
+                "answers": answers,
+                "positive": positive,
+                "negative": negative,
+                "match_percent": match_percent,
+                "level": level,
+            }
 
+        result = st.session_state.get("symptom_assessment_result")
+        if result and result.get("disease") == disease:
+            st.divider()
+            st.markdown("### 3. Your symptom-match summary")
+            st.warning(
+                "This is a simple symptom-match count, NOT an AI diagnosis or a medical probability. "
+                "Symptoms can have many causes. A No answer does not rule out a disease."
+            )
+            metric_cols = st.columns(3)
+            metric_cols[0].metric("Positive matches", f"{len(result['positive'])} / {len(questions)}")
+            metric_cols[1].metric("Negative matches", f"{len(result['negative'])} / {len(questions)}")
+            metric_cols[2].metric("Symptom match", f"{result['match_percent']:.0f}%")
+            st.progress(result["match_percent"] / 100)
+
+            positive_col, negative_col = st.columns(2)
+            with positive_col:
+                st.markdown("#### <span style='color:#ff8585'>Positive matches — Yes</span>", unsafe_allow_html=True)
+                if result["positive"]:
+                    for item in result["positive"]:
+                        st.markdown(f"- {item}")
+                else:
+                    st.success("No positive symptom matches were selected.")
+            with negative_col:
+                st.markdown("#### <span style='color:#75d99a'>Negative matches — No</span>", unsafe_allow_html=True)
+                if result["negative"]:
+                    for item in result["negative"]:
+                        st.markdown(f"- {item}")
+                else:
+                    st.info("No negative symptom matches were selected.")
+
+            st.info(
+                f"Checklist result: **{result['level']} symptom-match level**. "
+                "This level only describes how many listed symptoms were selected as Yes; "
+                "it does not estimate the chance of having the disease."
+            )
+            if result["positive"]:
+                st.markdown("**Suggested next step:** Discuss persistent, worsening, or concerning symptoms with a qualified healthcare professional.")
+            else:
+                st.markdown("**Suggested next step:** Continue routine preventive care. Seek medical advice if you remain concerned or develop new symptoms.")
+
+            if st.button("Clear answers and start again", key="clear_symptom_assessment"):
+                st.session_state.pop("symptom_assessment_result", None)
+                for i in range(1, len(questions) + 1):
+                    st.session_state.pop(f"symptom_answer_{disease}_{i}", None)
+                st.rerun()
+
+        st.caption("Emergency warning: severe chest pain, severe breathing difficulty, fainting, sudden weakness, or another life-threatening symptom needs emergency medical attention.")
 
 # ----------------------------------------------------------------------------
 # DOCTOR REVIEW — opens a patient's report, reviews the AI prediction,

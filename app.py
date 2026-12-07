@@ -45,14 +45,39 @@ inject_theme()
 st.markdown(
     """
     <style>
-    html, body, [class*="css"], [data-testid="stAppViewContainer"],
-    [data-testid="stSidebar"], .stMarkdown, .stButton button,
-    input, textarea, select, label, p, div, span {
+    html, body, [data-testid="stAppViewContainer"],
+    [data-testid="stSidebar"], .stMarkdown, .stMarkdown p,
+    .stMarkdown li, .stCaption, label, input, textarea,
+    button, h1, h2, h3, h4, h5, h6 {
         font-family: "Times New Roman", Times, serif !important;
     }
-    h1, h2, h3, h4, h5, h6 {
+    /* Do not override Streamlit's icon fonts; doing so prints icon names as text. */
+    [data-testid="stExpander"] summary {
+        display: flex !important;
+        align-items: center !important;
+        gap: 0.6rem !important;
+        min-height: 3rem;
+        line-height: 1.4 !important;
+        white-space: normal !important;
+        color: #E6ECF5 !important;
         font-family: "Times New Roman", Times, serif !important;
-        letter-spacing: 0.15px;
+    }
+    [data-testid="stExpander"] summary p {
+        margin: 0 !important;
+        line-height: 1.4 !important;
+    }
+    [data-testid="stExpander"] details {
+        border-radius: 14px;
+    }
+    div[data-testid="stVerticalBlockBorderWrapper"] {
+        border-radius: 18px;
+        border-color: rgba(127,177,255,0.24);
+        background: rgba(255,255,255,0.025);
+    }
+    .stButton button {
+        min-height: 2.8rem;
+        font-weight: 700 !important;
+        border-radius: 12px !important;
     }
     </style>
     """,
@@ -100,6 +125,16 @@ def get_diseases() -> list:
 
 
 RISK_BADGE_CLASS = {"High": "risk-high", "Moderate": "risk-moderate", "Low": "risk-low"}
+
+
+# ----------------------------------------------------------------------------
+# NAVIGATION CALLBACKS
+# ----------------------------------------------------------------------------
+
+def _navigate_to_screening(disease_name: str) -> None:
+    """Set navigation before Streamlit recreates the radio widget."""
+    st.session_state["screening_disease_choice"] = disease_name
+    st.session_state["main_navigation"] = "🙂  Patient Screening"
 
 
 # ----------------------------------------------------------------------------
@@ -356,10 +391,13 @@ if page.startswith("🏠"):
                             for item in info["reduce"]:
                                 st.markdown(f"- {item}")
                         st.caption(f"⚠️ {info['urgent']}")
-                        if st.button(f"Start {pretty(disease_name)} screening", key=f"home_screen_{disease_name}", use_container_width=True):
-                            st.session_state["screening_disease_choice"] = disease_name
-                            st.session_state["main_navigation"] = "🙂  Patient Screening"
-                            st.rerun()
+                        st.button(
+                            f"Start {pretty(disease_name)} screening",
+                            key=f"home_screen_{disease_name}",
+                            use_container_width=True,
+                            on_click=_navigate_to_screening,
+                            args=(disease_name,),
+                        )
 
     st.divider()
     st.subheader("Ask about symptoms")

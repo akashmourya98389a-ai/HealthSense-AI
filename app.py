@@ -100,9 +100,10 @@ with st.sidebar:
 
     page = st.radio(
         "Navigate",
-        ["📊  Dashboard", "🙂  Patient Screening", "🧑‍⚕️  Doctor Review",
+        ["🏠  Home", "📊  Dashboard", "🙂  Patient Screening", "🧑‍⚕️  Doctor Review",
          "📁  Reports", "⚙️  Model Manager"],
         label_visibility="collapsed",
+        key="main_navigation",
     )
 
     st.write("")
@@ -114,10 +115,113 @@ with st.sidebar:
 
 
 # ----------------------------------------------------------------------------
+# HOME — public-facing introduction, disease education and screening entry.
+# ----------------------------------------------------------------------------
+
+if page.startswith("🏠"):
+    app_header("Welcome to HealthSense AI", "Understand health risks. Explore symptoms. Take an informed next step.")
+
+    st.markdown(
+        """
+        <div style="padding:2rem;border-radius:18px;background:linear-gradient(120deg,#10243d,#174b68);color:white;">
+          <div style="font-size:0.85rem;letter-spacing:2px;text-transform:uppercase;color:#9dd8ef;">AI-powered health awareness</div>
+          <h1 style="color:white;margin:.4rem 0;">Your health, better understood.</h1>
+          <p style="font-size:1.05rem;max-width:780px;color:#e4f2fb;">
+            Explore health conditions covered by the available datasets, learn about common warning signs,
+            and use the screening module as an educational starting point.
+          </p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    st.warning(
+        "Medical disclaimer: HealthSense AI is an educational risk-screening prototype, not a medical "
+        "device or diagnostic service. Symptoms and model results cannot confirm or rule out a disease. "
+        "Always consult a qualified healthcare professional."
+    )
+
+    home_info = {
+        "diabetes": {
+            "summary": "A condition in which blood glucose remains higher than the healthy range.",
+            "symptoms": ["Increased thirst", "Frequent urination", "Unusual tiredness", "Blurred vision", "Unexplained weight change"],
+            "reduce": ["Choose balanced meals with vegetables and high-fibre foods.", "Aim for regular physical activity suited to your ability.", "Maintain a healthy weight and avoid tobacco.", "Follow recommended blood-glucose checks, especially if you have risk factors."],
+            "urgent": "Seek urgent care for vomiting, severe dehydration, confusion, or difficulty staying awake."
+        },
+        "heart_disease": {
+            "summary": "A group of conditions affecting the heart and blood vessels.",
+            "symptoms": ["Chest pressure or discomfort", "Shortness of breath", "Unusual fatigue", "Dizziness", "Discomfort in the arm, back, neck, or jaw"],
+            "reduce": ["Avoid tobacco and second-hand smoke.", "Keep blood pressure and cholesterol checked.", "Choose heart-healthy foods and limit excess salt.", "Build regular activity gradually and follow medical advice."],
+            "urgent": "New or severe chest pain, breathing difficulty, fainting, or stroke-like symptoms require emergency medical help."
+        },
+        "kidney_disease": {
+            "summary": "A condition in which the kidneys become less able to filter waste and excess fluid.",
+            "symptoms": ["Swelling in feet or around the eyes", "Changes in urination", "Foamy or bloody urine", "Persistent tiredness", "Poor appetite or nausea"],
+            "reduce": ["Manage blood pressure and diabetes with clinical support.", "Avoid frequent or unnecessary painkiller use unless advised by a clinician.", "Stay physically active and avoid tobacco.", "Ask a clinician whether kidney-function and urine tests are appropriate."],
+            "urgent": "Very little urine, severe swelling, breathlessness, or confusion needs prompt medical assessment."
+        },
+        "breast_cancer": {
+            "summary": "A disease in which cells in breast tissue grow abnormally. Many breast changes are not cancer, but new changes should be assessed.",
+            "symptoms": ["A new breast or underarm lump", "Change in breast size or shape", "Skin dimpling or redness", "Nipple discharge or inversion", "Persistent focal breast discomfort"],
+            "reduce": ["Limit alcohol or avoid it.", "Stay physically active and maintain a healthy weight.", "Discuss personal and family history with a healthcare professional.", "Follow age- and risk-appropriate screening advice."],
+            "urgent": "Arrange prompt clinical assessment for a new lump, bloody nipple discharge, or persistent skin or nipple changes."
+        },
+    }
+
+    diseases = get_diseases()
+    st.subheader("Explore supported health conditions")
+    st.caption("These cards are generated from the trained models available in your project's models folder.")
+    if not diseases:
+        st.info("No trained disease models are available yet. Add a supported CSV dataset and train it in Model Manager.")
+    else:
+        for start in range(0, len(diseases), 2):
+            cols = st.columns(2)
+            for offset, disease_name in enumerate(diseases[start:start + 2]):
+                info = home_info.get(disease_name.lower(), {
+                    "summary": "This condition is represented by a dataset in the current project. The dataset name alone does not provide a complete clinical symptom guide.",
+                    "symptoms": ["Symptoms vary by person and condition. Please review concerns with a qualified clinician."],
+                    "reduce": ["Follow evidence-based advice from your healthcare professional.", "Maintain routine preventive care and healthy daily habits."],
+                    "urgent": "Seek urgent care for severe, sudden, or rapidly worsening symptoms."
+                })
+                with cols[offset]:
+                    with st.container(border=True):
+                        st.subheader(pretty(disease_name))
+                        st.write(info["summary"])
+                        with st.expander("Common symptoms and warning signs"):
+                            for item in info["symptoms"]:
+                                st.markdown(f"- {item}")
+                        with st.expander("Healthy habits and risk reduction"):
+                            for item in info["reduce"]:
+                                st.markdown(f"- {item}")
+                        st.caption(f"⚠️ {info['urgent']}")
+                        if st.button(f"Start {pretty(disease_name)} screening", key=f"home_screen_{disease_name}", use_container_width=True):
+                            st.session_state["screening_disease_choice"] = disease_name
+                            st.session_state["main_navigation"] = "🙂  Patient Screening"
+                            st.rerun()
+
+    st.divider()
+    st.subheader("Ask about symptoms")
+    st.write("Choose a supported condition and enter a question. This section provides general educational information only; it is not an AI diagnosis or a substitute for medical advice.")
+    if diseases:
+        chosen = st.selectbox("Health condition", diseases, format_func=pretty, key="home_question_disease")
+        question = st.text_input("What would you like to understand?", placeholder="Example: What should I know about frequent thirst?")
+        if st.button("Show general guidance", key="home_general_guidance"):
+            info = home_info.get(chosen.lower())
+            if info:
+                st.markdown(f"**About {pretty(chosen)}:** {info['summary']}")
+                st.markdown("**Symptoms commonly discussed:** " + "; ".join(info["symptoms"]))
+                if question.strip():
+                    st.info("Your question has been noted. The information above is general education, not a personalized assessment. A clinician can interpret symptoms in the context of your history and examination.")
+                st.markdown("**Next step:** If symptoms are persistent, new, or worrying, arrange a clinical assessment.")
+            else:
+                st.info("A reliable condition-specific answer is not configured for this dataset yet. Please consult a qualified healthcare professional.")
+    st.caption("If someone has severe chest pain, severe breathing difficulty, fainting, sudden weakness, or another life-threatening symptom, contact local emergency services immediately.")
+
+
+# ----------------------------------------------------------------------------
 # DASHBOARD
 # ----------------------------------------------------------------------------
 
-if page.startswith("📊"):
+elif page.startswith("📊"):
     app_header("Dashboard", "Overview of your AI disease-prediction system")
 
     patient_df = load_patient_reports()
@@ -191,7 +295,9 @@ elif page.startswith("🙂"):
     if not diseases:
         st.warning("No trained models available yet. Add a CSV to the data/ folder and reload the app.")
     else:
-        disease = st.selectbox("What would you like to be screened for?", diseases, format_func=pretty)
+        preferred_disease = st.session_state.pop("screening_disease_choice", None)
+        preferred_index = diseases.index(preferred_disease) if preferred_disease in diseases else 0
+        disease = st.selectbox("What would you like to be screened for?", diseases, index=preferred_index, format_func=pretty)
         meta = load_meta(disease)
 
         glass_start()

@@ -41,6 +41,24 @@ st.set_page_config(
 )
 inject_theme()
 
+# Use a consistent Times New Roman typography across the Streamlit interface.
+st.markdown(
+    """
+    <style>
+    html, body, [class*="css"], [data-testid="stAppViewContainer"],
+    [data-testid="stSidebar"], .stMarkdown, .stButton button,
+    input, textarea, select, label, p, div, span {
+        font-family: "Times New Roman", Times, serif !important;
+    }
+    h1, h2, h3, h4, h5, h6 {
+        font-family: "Times New Roman", Times, serif !important;
+        letter-spacing: 0.15px;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 
 # ----------------------------------------------------------------------------
 # AUTO-SYNC: detect new/removed CSVs and (re)train affected models once per
@@ -169,52 +187,19 @@ if page.startswith("🏠"):
     }
 
     diseases = get_diseases()
-    st.subheader("Explore supported health conditions")
-    st.caption("These cards are generated from the trained models available in your project's models folder.")
-    if not diseases:
-        st.info("No trained disease models are available yet. Add a supported CSV dataset and train it in Model Manager.")
-    else:
-        for start in range(0, len(diseases), 2):
-            cols = st.columns(2)
-            for offset, disease_name in enumerate(diseases[start:start + 2]):
-                info = home_info.get(disease_name.lower(), {
-                    "summary": "This condition is represented by a dataset in the current project. The dataset name alone does not provide a complete clinical symptom guide.",
-                    "symptoms": ["Symptoms vary by person and condition. Please review concerns with a qualified clinician."],
-                    "reduce": ["Follow evidence-based advice from your healthcare professional.", "Maintain routine preventive care and healthy daily habits."],
-                    "urgent": "Seek urgent care for severe, sudden, or rapidly worsening symptoms."
-                })
-                with cols[offset]:
-                    with st.container(border=True):
-                        st.subheader(pretty(disease_name))
-                        st.write(info["summary"])
-                        with st.expander("Common symptoms and warning signs"):
-                            for item in info["symptoms"]:
-                                st.markdown(f"- {item}")
-                        with st.expander("Healthy habits and risk reduction"):
-                            for item in info["reduce"]:
-                                st.markdown(f"- {item}")
-                        st.caption(f"⚠️ {info['urgent']}")
-                        if st.button(f"Start {pretty(disease_name)} screening", key=f"home_screen_{disease_name}", use_container_width=True):
-                            st.session_state["screening_disease_choice"] = disease_name
-                            st.session_state["main_navigation"] = "🙂  Patient Screening"
-                            st.rerun()
-
-    st.divider()
-    st.subheader("Ask about symptoms")
-    st.write("Choose a supported condition and enter a question. This section provides general educational information only; it is not an AI diagnosis or a substitute for medical advice.")
+    st.subheader("Your available datasets")
     if diseases:
-        chosen = st.selectbox("Health condition", diseases, format_func=pretty, key="home_question_disease")
-        question = st.text_input("What would you like to understand?", placeholder="Example: What should I know about frequent thirst?")
-        if st.button("Show general guidance", key="home_general_guidance"):
-            info = home_info.get(chosen.lower())
-            if info:
-                st.markdown(f"**About {pretty(chosen)}:** {info['summary']}")
-                st.markdown("**Symptoms commonly discussed:** " + "; ".join(info["symptoms"]))
-                if question.strip():
-                    st.info("Your question has been noted. The information above is general education, not a personalized assessment. A clinician can interpret symptoms in the context of your history and examination.")
-                st.markdown("**Next step:** If symptoms are persistent, new, or worrying, arrange a clinical assessment.")
-            else:
-                st.info("A reliable condition-specific answer is not configured for this dataset yet. Please consult a qualified healthcare professional.")
+        dataset_cols = st.columns(min(4, len(diseases)))
+        for index, disease_name in enumerate(diseases):
+            with dataset_cols[index % len(dataset_cols)]:
+                try:
+                    meta = load_meta(disease_name)
+                    st.metric(pretty(disease_name), f"{meta.get('n_samples', 0):,} records")
+                    st.caption(f"{meta.get('n_features', 0)} input features · {meta.get('best_model', 'Model')}")
+                except Exception:
+                    st.write(f"📁 **{pretty(disease_name)}**")
+    else:
+        st.info("No datasets are trained yet. Upload a CSV below to get started.")
 
     st.divider()
     st.subheader("Upload a health dataset")
@@ -260,11 +245,28 @@ if page.startswith("🏠"):
                         "Other / not listed": "other",
                     }
                     filename_hint = os.path.splitext(uploaded_csv.name)[0].lower().replace("-", "_").replace(" ", "_")
-                    detected_key = next(
-                        (key for key in ["diabetes", "heart_disease", "kidney_disease", "breast_cancer"]
-                         if key in filename_hint),
-                        "other"
-                    )
+                    # Match the uploaded dataset to the closest supported disease using
+                    # both its filename and clinical feature-column names.
+                    disease_signatures = {
+                        "diabetes": ["glucose", "glucose", "insulin", "bmi", "pregnancies", "hba1c", "blood sugar", "diabetes"],
+                        "heart_disease": ["thalach", "trestbps", "resting_bp", "cholesterol", "chest_pain", "cp", "oldpeak", "thal", "heart", "ecg", "cardio"],
+                        "kidney_disease": ["creatinine", "albumin", "specific_gravity", "gravity", "hemoglobin", "hemo", "pcv", "pus_cell", "kidney", "renal", "blood_urea"],
+                        "breast_cancer": ["radius_mean", "texture_mean", "perimeter", "concavity", "concave_points", "compactness", "symmetry", "fractal_dimension", "breast", "diagnosis"],
+                    }
+                    normalized_columns = [re.sub(r"[^a-z0-9]+", "_", str(c).lower()).strip("_") for c in preview_df.columns]
+                    match_scores = {}
+                    for disease_key, keywords in disease_signatures.items():
+                        score = sum(
+                            3 if keyword in filename_hint else
+                            2 if any(keyword.replace(" ", "_") in col for col in normalized_columns) else 0
+                            for keyword in keywords
+                        )
+                        match_scores[disease_key] = score
+                    detected_key = max(match_scores, key=match_scores.get)
+                    if match_scores[detected_key] < 2:
+                        detected_key = "other"
+                    elif list(match_scores.values()).count(match_scores[detected_key]) > 1:
+                        detected_key = "other"
                     option_labels = list(disease_options.keys())
                     default_label = next(
                         (label for label, key in disease_options.items() if key == detected_key),
@@ -277,6 +279,10 @@ if page.startswith("🏠"):
                         key="uploaded_dataset_disease"
                     )
                     selected_key = disease_options[selected_label]
+                    if detected_key != "other":
+                        st.success(f"Closest dataset match: **{pretty(detected_key)}** (based on filename and feature columns). Please confirm the disease selection above.")
+                    else:
+                        st.info("No confident disease match was found from the filename and columns. Please select the correct disease, or choose Other.")
                     if selected_key != "other":
                         selected_info = home_info[selected_key]
                         st.markdown(f"**{selected_label} — common symptoms and signs**")
@@ -323,6 +329,55 @@ if page.startswith("🏠"):
                             st.rerun()
             except Exception as exc:
                 st.error(f"Could not read this CSV: {exc}. Please check that it is a valid comma-separated file.")
+
+
+        st.subheader("Explore supported health conditions")
+    st.caption("These cards are generated from the trained models available in your project's models folder.")
+    if not diseases:
+        st.info("No trained disease models are available yet. Add a supported CSV dataset and train it in Model Manager.")
+    else:
+        for start in range(0, len(diseases), 2):
+            cols = st.columns(2)
+            for offset, disease_name in enumerate(diseases[start:start + 2]):
+                info = home_info.get(disease_name.lower(), {
+                    "summary": "This condition is represented by a dataset in the current project. The dataset name alone does not provide a complete clinical symptom guide.",
+                    "symptoms": ["Symptoms vary by person and condition. Please review concerns with a qualified clinician."],
+                    "reduce": ["Follow evidence-based advice from your healthcare professional.", "Maintain routine preventive care and healthy daily habits."],
+                    "urgent": "Seek urgent care for severe, sudden, or rapidly worsening symptoms."
+                })
+                with cols[offset]:
+                    with st.container(border=True):
+                        st.subheader(pretty(disease_name))
+                        st.write(info["summary"])
+                        with st.expander("Common symptoms and warning signs"):
+                            for item in info["symptoms"]:
+                                st.markdown(f"- {item}")
+                        with st.expander("Healthy habits and risk reduction"):
+                            for item in info["reduce"]:
+                                st.markdown(f"- {item}")
+                        st.caption(f"⚠️ {info['urgent']}")
+                        if st.button(f"Start {pretty(disease_name)} screening", key=f"home_screen_{disease_name}", use_container_width=True):
+                            st.session_state["screening_disease_choice"] = disease_name
+                            st.session_state["main_navigation"] = "🙂  Patient Screening"
+                            st.rerun()
+
+    st.divider()
+    st.subheader("Ask about symptoms")
+    st.write("Choose a supported condition and enter a question. This section provides general educational information only; it is not an AI diagnosis or a substitute for medical advice.")
+    if diseases:
+        chosen = st.selectbox("Health condition", diseases, format_func=pretty, key="home_question_disease")
+        question = st.text_input("What would you like to understand?", placeholder="Example: What should I know about frequent thirst?")
+        if st.button("Show general guidance", key="home_general_guidance"):
+            info = home_info.get(chosen.lower())
+            if info:
+                st.markdown(f"**About {pretty(chosen)}:** {info['summary']}")
+                st.markdown("**Symptoms commonly discussed:** " + "; ".join(info["symptoms"]))
+                if question.strip():
+                    st.info("Your question has been noted. The information above is general education, not a personalized assessment. A clinician can interpret symptoms in the context of your history and examination.")
+                st.markdown("**Next step:** If symptoms are persistent, new, or worrying, arrange a clinical assessment.")
+            else:
+                st.info("A reliable condition-specific answer is not configured for this dataset yet. Please consult a qualified healthcare professional.")
+
 
 
     st.caption("If someone has severe chest pain, severe breathing difficulty, fainting, sudden weakness, or another life-threatening symptom, contact local emergency services immediately.")

@@ -11,6 +11,7 @@ hospital ERP (no pharmacy, billing, ambulance or ward management).
 """
 
 import os
+import re
 import time
 
 import pandas as pd
@@ -214,6 +215,116 @@ if page.startswith("🏠"):
                 st.markdown("**Next step:** If symptoms are persistent, new, or worrying, arrange a clinical assessment.")
             else:
                 st.info("A reliable condition-specific answer is not configured for this dataset yet. Please consult a qualified healthcare professional.")
+
+    st.divider()
+    st.subheader("Upload a health dataset")
+    st.write(
+        "Upload a de-identified CSV dataset to add another disease model. "
+        "The app will preview the columns, let you identify the disease, save the dataset, "
+        "and automatically train a model."
+    )
+    st.info(
+        "Upload only de-identified educational or research data. Do not upload names, "
+        "phone numbers, addresses, medical record numbers, or other personal identifiers."
+    )
+    uploaded_csv = st.file_uploader(
+        "Choose a CSV dataset",
+        type=["csv"],
+        key="home_dataset_upload",
+        help="CSV only. Keep the file under 50 MB."
+    )
+    if uploaded_csv is not None:
+        if uploaded_csv.size > 50 * 1024 * 1024:
+            st.error("This file is larger than 50 MB. Please upload a smaller CSV.")
+        else:
+            try:
+                preview_df = pd.read_csv(uploaded_csv)
+                preview_df = preview_df.dropna(axis=1, how="all")
+                preview_df = preview_df.loc[:, ~preview_df.columns.astype(str).str.contains("^unnamed", case=False)]
+                if len(preview_df) < 10 or len(preview_df.columns) < 2:
+                    st.error("The dataset needs at least 10 rows and 2 columns (features plus a target).")
+                else:
+                    st.markdown("**Dataset preview**")
+                    p1, p2, p3 = st.columns(3)
+                    p1.metric("Rows", f"{len(preview_df):,}")
+                    p2.metric("Columns", len(preview_df.columns))
+                    p3.metric("Missing cells", f"{int(preview_df.isna().sum().sum()):,}")
+                    st.dataframe(preview_df.head(8), use_container_width=True, hide_index=True)
+                    st.caption("Columns: " + ", ".join(map(str, preview_df.columns)))
+
+                    disease_options = {
+                        "Diabetes": "diabetes",
+                        "Heart Disease": "heart_disease",
+                        "Kidney Disease": "kidney_disease",
+                        "Breast Cancer": "breast_cancer",
+                        "Other / not listed": "other",
+                    }
+                    filename_hint = os.path.splitext(uploaded_csv.name)[0].lower().replace("-", "_").replace(" ", "_")
+                    detected_key = next(
+                        (key for key in ["diabetes", "heart_disease", "kidney_disease", "breast_cancer"]
+                         if key in filename_hint),
+                        "other"
+                    )
+                    option_labels = list(disease_options.keys())
+                    default_label = next(
+                        (label for label, key in disease_options.items() if key == detected_key),
+                        "Other / not listed"
+                    )
+                    selected_label = st.selectbox(
+                        "Which disease does this dataset represent?",
+                        option_labels,
+                        index=option_labels.index(default_label),
+                        key="uploaded_dataset_disease"
+                    )
+                    selected_key = disease_options[selected_label]
+                    if selected_key != "other":
+                        selected_info = home_info[selected_key]
+                        st.markdown(f"**{selected_label} — common symptoms and signs**")
+                        st.write(", ".join(selected_info["symptoms"]))
+                        st.caption("These are general educational symptoms, not labels inferred for individual rows.")
+                    else:
+                        st.warning(
+                            "This dataset is not mapped to a supported symptom guide. "
+                            "The app will use the filename as its model name; it will not guess a disease or symptoms."
+                        )
+
+                    target_col = next(
+                        (c for c in preview_df.columns if str(c).strip().lower() in
+                         {"target", "outcome", "diagnosis", "result", "label", "class", "disease", "status", "risk"}),
+                        None
+                    )
+                    if target_col is None:
+                        target_col = next(
+                            (c for c in reversed(preview_df.columns.tolist()) if preview_df[c].nunique(dropna=True) <= 2),
+                            preview_df.columns[-1]
+                        )
+                    target_values = preview_df[target_col].dropna().nunique()
+                    st.caption(f"Likely prediction/target column: **{target_col}** · {target_values} distinct class(es)")
+                    if target_values < 2:
+                        st.error("The selected target column has fewer than 2 classes. This dataset cannot train a classifier yet.")
+                    else:
+                        default_stem = re.sub(r"[^a-zA-Z0-9_]+", "_", os.path.splitext(uploaded_csv.name)[0]).strip("_").lower()
+                        if selected_key != "other":
+                            dataset_stem = selected_key
+                        else:
+                            dataset_stem = default_stem or "uploaded_dataset"
+                        destination = os.path.join(DATA_DIR, dataset_stem + ".csv")
+                        if os.path.exists(destination):
+                            st.warning(
+                                f"A dataset named **{dataset_stem}.csv** already exists. "
+                                "Rename the uploaded file or remove/rename the existing dataset before adding this one."
+                            )
+                        elif st.button("Add dataset and train AI model", key="save_uploaded_dataset", use_container_width=True):
+                            os.makedirs(DATA_DIR, exist_ok=True)
+                            preview_df.to_csv(destination, index=False)
+                            st.success(
+                                f"Saved **{dataset_stem}.csv**. HealthSense AI will now detect it and train a model."
+                            )
+                            st.rerun()
+            except Exception as exc:
+                st.error(f"Could not read this CSV: {exc}. Please check that it is a valid comma-separated file.")
+
+
     st.caption("If someone has severe chest pain, severe breathing difficulty, fainting, sudden weakness, or another life-threatening symptom, contact local emergency services immediately.")
 
 

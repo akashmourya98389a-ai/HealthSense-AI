@@ -376,7 +376,7 @@ elif page.startswith("🙂"):
 
         st.write("")
         st.markdown("### 2. Answer these symptom questions")
-        st.caption("Choose Yes or No for each question. You do not need to select or enter technical dataset features.")
+        st.caption("Answer based on your experience. Each condition has 12 questions. No technical dataset features need to be selected.")
         answers = {}
         for i, question in enumerate(questions, start=1):
             with st.container(border=True):
@@ -432,14 +432,16 @@ elif page.startswith("🙂"):
                 st.markdown("#### <span style='color:#ff8585'>Positive matches — Yes</span>", unsafe_allow_html=True)
                 if result["positive"]:
                     for item in result["positive"]:
-                        st.markdown(f"- {item}")
+                        with st.expander(f"Yes — {item}"):
+                            st.write("You reported experiencing this symptom. It may be relevant to the selected condition, but it can also occur for many other reasons. Note when it started, how often it happens, how severe it feels, and whether anything makes it better or worse. Share these details with a healthcare professional if it is new, persistent, or worsening.")
                 else:
                     st.success("No positive symptom matches were selected.")
             with negative_col:
                 st.markdown("#### <span style='color:#75d99a'>Negative matches — No</span>", unsafe_allow_html=True)
                 if result["negative"]:
                     for item in result["negative"]:
-                        st.markdown(f"- {item}")
+                        with st.expander(f"No — {item}"):
+                            st.write("You did not report this symptom in the checklist. This is only your answer today; it does not rule out the selected condition. Some conditions have few or no obvious symptoms, so appropriate screening and medical tests may still be important.")
                 else:
                     st.info("No negative symptom matches were selected.")
 

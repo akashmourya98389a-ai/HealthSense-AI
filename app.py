@@ -363,10 +363,34 @@ elif page.startswith("🙂"):
         disease = disease_labels[selected_label]
 
         symptom_guides = {
-            "diabetes": ["Unusual thirst?", "Frequent urination, including at night?", "Unusual tiredness or low energy?", "Blurred or fluctuating vision?", "Unexplained weight loss?", "Feeling unusually hungry?", "Slow-healing cuts or wounds?", "Repeated skin, gum, or urinary infections?", "Tingling, burning, or numbness in hands or feet?", "Dry or itchy skin?", "Episodes of dizziness or weakness?", "Previously high blood glucose or HbA1c?", "Close family member with diabetes?", "Previously diagnosed with high blood pressure?", "History of diabetes during pregnancy, if applicable?", "Have symptoms been persistent or getting worse?"],
-            "heart_disease": ["Chest pressure, tightness, heaviness, or pain?", "Shortness of breath during normal activity?", "Shortness of breath when lying flat or waking at night breathless?", "Unusual tiredness during everyday activities?", "Dizziness, near-fainting, or fainting?", "Discomfort spreading to arm, back, neck, jaw, or upper stomach?", "Racing, pounding, or irregular heartbeat?", "Swelling in ankles, feet, or legs?", "Cold sweats, nausea, or breathlessness with chest discomfort?", "Previously diagnosed high blood pressure?", "Previously diagnosed high cholesterol?", "Current or past tobacco use?", "Diagnosed diabetes?", "Close family member with early heart disease?", "Pain or breathlessness with exertion that improves with rest?", "Are symptoms new, severe, or getting worse?"],
-            "kidney_disease": ["Swelling in feet, ankles, hands, or around the eyes?", "Persistent change in urination frequency?", "Unusually foamy urine that happens repeatedly?", "Blood in urine or unusually dark urine?", "Persistent tiredness or reduced energy?", "Poor appetite, nausea, or vomiting?", "Persistent itching or unusually dry skin?", "Muscle cramps, especially in the legs?", "Shortness of breath or difficulty lying flat?", "Difficulty concentrating or sleeping?", "Previously diagnosed high blood pressure?", "Diabetes?", "Previously abnormal kidney blood or urine tests?", "Repeated urinary tract or kidney infections?", "Regular use of anti-inflammatory pain medicines?", "Close family member with kidney disease?"],
-            "breast_cancer": ["New lump or thickening in breast or underarm?", "Change in breast size, shape, or contour?", "Dimpling, puckering, redness, or scaling of breast skin?", "Nipple turning inward or changing appearance recently?", "New nipple discharge without squeezing?", "Persistent pain in one specific breast area?", "Swelling in part of a breast or underarm?", "Breast skin thickening or orange-peel texture?", "Persistent rash, crusting, or scaling around nipple?", "A new breast change that does not go away?", "Close relative with breast or ovarian cancer?", "Known inherited risk such as BRCA1 or BRCA2 in family?", "Previous breast biopsy with an abnormal result?", "Previous breast cancer or certain chest radiation treatment?", "Currently pregnant, breastfeeding, or recently postpartum?", "Is the breast or nipple change new, persistent, or worsening?"],
+            "diabetes": [
+                "Have you been unusually thirsty?",
+                "Do you need to urinate more often than usual?",
+                "Do you often feel unusually tired or weak?",
+                "Have you experienced blurred vision?",
+                "Have you noticed unexplained weight loss?",
+            ],
+            "heart_disease": [
+                "Have you experienced chest pressure, tightness, or discomfort?",
+                "Do you become short of breath during normal activity?",
+                "Do you often feel unusually tired?",
+                "Have you experienced dizziness or faintness?",
+                "Have you felt discomfort in your arm, back, neck, or jaw?",
+            ],
+            "kidney_disease": [
+                "Have you noticed swelling in your feet, ankles, or around your eyes?",
+                "Have you noticed a change in how often you urinate?",
+                "Have you noticed unusually foamy or bloody urine?",
+                "Do you often feel persistently tired?",
+                "Have you experienced a poor appetite or nausea?",
+            ],
+            "breast_cancer": [
+                "Have you noticed a new lump or thickening in a breast or underarm?",
+                "Have you noticed a change in breast size or shape?",
+                "Have you noticed skin dimpling, redness, or pulling inward?",
+                "Have you noticed nipple discharge or a change in the nipple?",
+                "Have you experienced persistent discomfort in one area of a breast?",
+            ],
         }
         questions = symptom_guides.get(disease.lower(), [
             "Have you noticed a new or unusual symptom related to this condition?",
@@ -376,12 +400,11 @@ elif page.startswith("🙂"):
 
         st.write("")
         st.markdown("### 2. Answer these symptom questions")
-        st.caption("Answer based on your experience. Each condition has 16 questions. No technical dataset features need to be selected.")
+        st.caption("Choose Yes or No for each question. You do not need to select or enter technical dataset features.")
         answers = {}
         for i, question in enumerate(questions, start=1):
             with st.container(border=True):
                 st.markdown(f"**{i}. {question}**")
-                st.caption("Consider when it began, how often it occurs, how long it lasts, how severe it feels, and whether it is changing.")
                 answers[question] = st.radio(
                     "Your answer",
                     ["Not answered", "Yes", "No"],
@@ -433,20 +456,14 @@ elif page.startswith("🙂"):
                 st.markdown("#### <span style='color:#ff8585'>Positive matches — Yes</span>", unsafe_allow_html=True)
                 if result["positive"]:
                     for item in result["positive"]:
-                        with st.expander(f"Yes — {item}"):
-                            st.write("**Meaning:** You reported experiencing this symptom or risk factor. It may be relevant, but it can also have other causes.")
-                            st.write("**Details to record:** When it began, how often it occurs, how long it lasts, how severe it feels, and whether activity, meals, rest, or other factors affect it.")
-                            st.write("**Next step:** A Yes answer is not a diagnosis. Discuss symptoms that are new, persistent, or worsening with a qualified healthcare professional.")
+                        st.markdown(f"- {item}")
                 else:
                     st.success("No positive symptom matches were selected.")
             with negative_col:
                 st.markdown("#### <span style='color:#75d99a'>Negative matches — No</span>", unsafe_allow_html=True)
                 if result["negative"]:
                     for item in result["negative"]:
-                        with st.expander(f"No — {item}"):
-                            st.write("**Meaning:** You did not report this symptom or risk factor in this checklist.")
-                            st.write("**Important:** A No answer does not rule out the selected condition. Some conditions may have few or no noticeable symptoms.")
-                            st.write("**Next step:** Follow a clinician's advice about preventive screening based on your age and personal history.")
+                        st.markdown(f"- {item}")
                 else:
                     st.info("No negative symptom matches were selected.")
 

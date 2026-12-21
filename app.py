@@ -363,34 +363,10 @@ elif page.startswith("🙂"):
         disease = disease_labels[selected_label]
 
         symptom_guides = {
-            "diabetes": [
-                "Have you been unusually thirsty?",
-                "Do you need to urinate more often than usual?",
-                "Do you often feel unusually tired or weak?",
-                "Have you experienced blurred vision?",
-                "Have you noticed unexplained weight loss?",
-            ],
-            "heart_disease": [
-                "Have you experienced chest pressure, tightness, or discomfort?",
-                "Do you become short of breath during normal activity?",
-                "Do you often feel unusually tired?",
-                "Have you experienced dizziness or faintness?",
-                "Have you felt discomfort in your arm, back, neck, or jaw?",
-            ],
-            "kidney_disease": [
-                "Have you noticed swelling in your feet, ankles, or around your eyes?",
-                "Have you noticed a change in how often you urinate?",
-                "Have you noticed unusually foamy or bloody urine?",
-                "Do you often feel persistently tired?",
-                "Have you experienced a poor appetite or nausea?",
-            ],
-            "breast_cancer": [
-                "Have you noticed a new lump or thickening in a breast or underarm?",
-                "Have you noticed a change in breast size or shape?",
-                "Have you noticed skin dimpling, redness, or pulling inward?",
-                "Have you noticed nipple discharge or a change in the nipple?",
-                "Have you experienced persistent discomfort in one area of a breast?",
-            ],
+            "diabetes": ["Unusual thirst?", "Frequent urination, including at night?", "Unusual tiredness?", "Blurred vision?", "Unexplained weight loss?", "Feeling unusually hungry after meals?", "Slow-healing cuts or wounds?", "Repeated skin, gum, or urinary infections?", "Tingling or numbness in hands or feet?", "Dry mouth or itchy skin?", "Episodes of dizziness or weakness?", "Previously high blood glucose or HbA1c?"],
+            "heart_disease": ["Chest pressure, tightness, or pain?", "Shortness of breath during normal activity or lying down?", "Unusual tiredness during everyday activities?", "Dizziness or fainting?", "Discomfort spreading to arm, back, neck, jaw, or upper stomach?", "Racing or irregular heartbeat?", "Swelling in ankles, feet, or legs?", "Breathlessness when climbing stairs?", "Cold sweats or nausea with chest discomfort?", "Previously diagnosed high blood pressure?", "Previously diagnosed high cholesterol?", "Current or past tobacco use?"],
+            "kidney_disease": ["Swelling in feet, ankles, hands, or around the eyes?", "Persistent change in urination frequency?", "Unusually foamy urine?", "Blood or unusually dark colour in urine?", "Persistent tiredness?", "Poor appetite, nausea, or vomiting?", "Persistent itching or dry skin?", "Muscle cramps, especially in legs?", "Shortness of breath or difficulty lying flat?", "Difficulty concentrating or sleeping?", "Previously diagnosed high blood pressure?", "Diabetes or previously abnormal kidney tests?"],
+            "breast_cancer": ["New lump or thickening in breast or underarm?", "Change in breast size or shape?", "Dimpling, puckering, redness, or scaling of breast skin?", "Nipple turning inward or changing appearance?", "New nipple discharge without squeezing?", "Persistent pain in one breast area?", "Swelling in part of a breast or underarm?", "Breast skin thickening or orange-peel texture?", "Persistent rash or crusting around nipple?", "New breast difference that does not go away?", "Close relative with breast or ovarian cancer?", "Previous breast biopsy or known increased risk?"],
         }
         questions = symptom_guides.get(disease.lower(), [
             "Have you noticed a new or unusual symptom related to this condition?",
